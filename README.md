@@ -40,6 +40,8 @@ A library file can load another with `use`, and each file is loaded once.
 A caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named pipes, and the program's library uses them to talk to the caller.
 `./bin/run-program-tests.sh` tests both scripts with the programs in `program-tests`, and `./bin/run-tests.sh` runs it.
 
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+
 ## Run the tests
 
 To run the tests to verify the behavior of the test runner, do the following:

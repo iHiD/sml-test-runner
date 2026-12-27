@@ -30,6 +30,7 @@ run_program() {
     exec 3< "${INTEROP_CALLS}" 4> "${INTEROP_REPLIES}"
     while IFS=$'\t' read -r name line <&3; do
         echo "${name}:${line}" >> "$1/received"
+        case "${name}" in @*) continue ;; esac
         if [ "${name}" == "can_move" ]; then
             printf 'ok\t%s\n' "$2" >&4
         else
@@ -52,7 +53,7 @@ check "the build passes" "$?" "0"
 check "the build prints nothing" "$(cat "${work_dir}/build_output")" ""
 
 run_program "${work_dir}/maze" "true"
-check "each call carries its line" "$(tr '\n' ' ' < "${work_dir}/maze/received")" "program_started:0 move:5 move:5 can_move:14 move:14 "
+check "each call carries its line" "$(tr '\n' ' ' < "${work_dir}/maze/received")" "@launched:programs.stdout program_started:0 move:5 move:5 can_move:14 move:14 "
 check "the program's output is kept" "$(cat "${work_dir}/maze/stdout")" "Starting"
 check "an exception names its line" "$(cat "${work_dir}/maze/stderr")" "main.sml:9: Exception- Div raised"
 check "an exception gives exit code 1" "$(cat "${work_dir}/maze/exit_code")" "1"
