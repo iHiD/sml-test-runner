@@ -30,4 +30,10 @@ for test_dir in tests/*; do
     fi
 done
 
+bin/run-program-tests.sh
+
+if [ $? -ne 0 ]; then
+    exit_code=1
+fi
+
 exit ${exit_code}

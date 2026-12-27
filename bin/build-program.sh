@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+
+# Synopsis:
+# Compile a program once, without running it.
+
+# Arguments:
+# $1: absolute path to the folder that holds main.sml
+
+# Output:
+# Writes the compiled program to .build/program in that folder.
+# A compile error goes to stderr with its line, and the exit code is 1.
+
+# Example:
+# ./bin/build-program.sh /absolute/path/to/program/folder/
+
+if [ -z "$1" ]; then
+    echo "usage: ./bin/build-program.sh /absolute/path/to/program/folder/" >&2
+    exit 1
+fi
+
+cd "${1%/}" || exit 1
+
+exec poly -q --error-exit --use "$(dirname "$(realpath "$0")")/build-program.sml" > /dev/null
