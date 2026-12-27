@@ -22,6 +22,24 @@ To run the tests of an arbitrary exercise using the Docker image, do the followi
 
 Once the test runner has finished, its results will be written to `<output-dir>/results.json`.
 
+## Run a program
+
+The test runner can also run a program, which is a `main.sml` with no tests.
+
+1. Run `./bin/build-program.sh <program-dir>` once.
+   It loads every other `.sml` file in the folder, compiles `main.sml` without running it, and saves the result in `<program-dir>/.build/program`.
+   A compile error goes to stderr with its line, and the exit code is 1.
+2. Run `./bin/run-program.sh <program-dir>` each time the program should run.
+   It runs what the build saved, with the program's own stdout and exit code.
+   If an exception ends the program, its message goes to stderr with its line, and the exit code is 1.
+
+The build compiles `main.sml` as the body of a functor, so it holds declarations such as `val () = print "Hello\n"`, and no bare expressions.
+It compiles the file with Poly/ML's debugging on, so a library can read the line of `main.sml` that called it.
+A library file can load another with `use`, and each file is loaded once.
+
+A caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named pipes, and the program's library uses them to talk to the caller.
+`./bin/run-program-tests.sh` tests both scripts with the programs in `program-tests`, and `./bin/run-tests.sh` runs it.
+
 ## Run the tests
 
 To run the tests to verify the behavior of the test runner, do the following:
