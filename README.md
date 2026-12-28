@@ -40,7 +40,13 @@ A library file can load another with `use`, and each file is loaded once.
 A caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named pipes, and the program's library uses them to talk to the caller.
 `./bin/run-program-tests.sh` tests both scripts with the programs in `program-tests`, and `./bin/run-tests.sh` runs it.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.stdout_per_line`, separated by tabs.
+
+`bin/stdout.sml` puts a writer behind `TextIO.stdOut`, which `print` and `TextIO.output` both reach.
+The writer sends each print as `@stdout_written`, with the line of `main.sml` that printed it, which it reads from Poly/ML's debugger as `Interop` does for a call.
+A print from a library file has the line of `main.sml` that called the library.
+The print still reaches stdout, and the caller removes the text that an event has already sent.
+`bin/events.sml` writes the events on the calls pipe, and flushes after each one, so they stay in order with the calls.
 
 ## Run the tests
 
