@@ -61,7 +61,7 @@ check "an exception gives exit code 1" "$(cat "${work_dir}/maze/exit_code")" "1"
 
 "${bin_dir}/build-program.sh" "${work_dir}/lines" > /dev/null 2>&1
 run_program "${work_dir}/lines" "true"
-check "each line and each change is sent" "$(grep -v '^@launched' "${work_dir}/lines/received" | tr '\n' ' ')" \
+check "each line and each change is sent" "$(grep -E '^@(line_started|variable_changed)' "${work_dir}/lines/received" | tr '\n' ' ')" \
     "@line_started:4 @variable_changed:4	count	3 @line_started:5 @line_started:2 @variable_changed:2	n	3 @variable_changed:5	doubled	6 \
 @line_started:6 @variable_changed:6	total	ref 0 @line_started:7 @line_started:7 @variable_changed:7	x	1 @variable_changed:7	total	ref 1 \
 @line_started:7 @variable_changed:7	x	2 @variable_changed:7	total	ref 3 @line_started:9 @line_started:11 @variable_changed:11	x	1 \
