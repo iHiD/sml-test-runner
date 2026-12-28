@@ -96,8 +96,12 @@ end = struct
   (* Keeps one snapshot for each frame. An exception can leave a frame without
      calling the exit hook, so the extra snapshots go here. *)
   fun align depth =
-    ( while length (!frames) > depth do frames := tl (!frames)
-    ; while length (!frames) < depth do frames := (0, []) :: !frames )
+    let
+      val known = length (!frames)
+    in
+      if known > depth then frames := List.drop (!frames, known - depth)
+      else frames := List.tabulate (depth - known, fn _ => (0, [])) @ !frames
+    end
 
   (* A function can change a ref or an array that an outer frame holds, as
      List.app (fn x => total := !total + x) xs does. The change is sent with
