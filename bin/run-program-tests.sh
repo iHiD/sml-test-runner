@@ -27,7 +27,7 @@ run_program() {
     export INTEROP_CALLS="$1/calls" INTEROP_REPLIES="$1/replies"
     mkfifo "${INTEROP_CALLS}" "${INTEROP_REPLIES}"
     "${bin_dir}/run-program.sh" "$1" > "$1/stdout" 2> "$1/stderr" &
-    exec 3< "${INTEROP_CALLS}" 4> "${INTEROP_REPLIES}"
+    exec 3< "${INTEROP_CALLS}" 4<> "${INTEROP_REPLIES}"
     while IFS=$'\t' read -r name line <&3; do
         echo "${name}:${line}" >> "$1/received"
         case "${name}" in @*) continue ;; esac
@@ -43,7 +43,7 @@ run_program() {
     unset INTEROP_CALLS INTEROP_REPLIES
 }
 
-cp -r "${fixtures}/maze" "${fixtures}/syntax-error" "${work_dir}"
+cp -r "${fixtures}/maze" "${fixtures}/syntax-error" "${fixtures}/stdout" "${work_dir}"
 
 "${bin_dir}/run-program.sh" "${work_dir}/maze" > /dev/null 2>&1
 check "a program that hasn't been built doesn't run" "$?" "1"
@@ -53,10 +53,20 @@ check "the build passes" "$?" "0"
 check "the build prints nothing" "$(cat "${work_dir}/build_output")" ""
 
 run_program "${work_dir}/maze" "true"
-check "each call carries its line" "$(tr '\n' ' ' < "${work_dir}/maze/received")" "@launched:programs.stdout program_started:0 move:5 move:5 can_move:14 move:14 "
+check "the runner names its features" "$(grep '^@launched' "${work_dir}/maze/received")" "@launched:programs.stdout	programs.stdout_per_line"
+check "each call carries its line" "$(grep -v '^@' "${work_dir}/maze/received" | tr '\n' ' ')" "program_started:0 move:5 move:5 can_move:14 move:14 "
+check "a print is sent with its line" "$(grep '^@stdout_written' "${work_dir}/maze/received")" "@stdout_written:12	Starting\\n"
 check "the program's output is kept" "$(cat "${work_dir}/maze/stdout")" "Starting"
 check "an exception names its line" "$(cat "${work_dir}/maze/stderr")" "main.sml:9: Exception- Div raised"
 check "an exception gives exit code 1" "$(cat "${work_dir}/maze/exit_code")" "1"
+
+"${bin_dir}/build-program.sh" "${work_dir}/stdout" > /dev/null 2>&1
+run_program "${work_dir}/stdout" "true"
+check "each print is sent with the line that printed it" "$(grep -v '^@launched' "${work_dir}/stdout/received" | tr '\n' ' ')" \
+    "@stdout_written:2	Hello, Ann\\n @stdout_written:5	a\\ttab\\n @stdout_written:6	no new line "
+check "the prints still reach stdout" "$(cat "${work_dir}/stdout/stdout")" "Hello, Ann
+a	tab
+no new line"
 
 "${bin_dir}/build-program.sh" "${work_dir}/syntax-error" > /dev/null 2> "${work_dir}/build_errors"
 check "a compile error fails the build" "$?" "1"
