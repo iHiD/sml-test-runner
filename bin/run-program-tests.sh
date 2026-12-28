@@ -57,7 +57,7 @@ build_with_pipe() {
     exec 5>&-
 }
 
-cp -r "${fixtures}/maze" "${fixtures}/syntax-error" "${fixtures}/parse-error" "${work_dir}"
+cp -r "${fixtures}/maze" "${fixtures}/syntax-error" "${fixtures}/parse-error" "${fixtures}/top-level-error" "${work_dir}"
 
 "${bin_dir}/run-program.sh" "${work_dir}/maze" > /dev/null 2>&1
 check "a program that hasn't been built doesn't run" "$?" "1"
@@ -78,6 +78,12 @@ check "an exception gives exit code 1" "$(cat "${work_dir}/maze/exit_code")" "1"
 "${bin_dir}/build-program.sh" "${work_dir}/syntax-error" > /dev/null 2> "${work_dir}/build_errors"
 check "a compile error fails the build" "$?" "1"
 check "a compile error names its line" "$(head -n 1 "${work_dir}/build_errors")" "main.sml:3: error: Value or constructor (prnt) has not been declared"
+
+"${bin_dir}/build-program.sh" "${work_dir}/top-level-error" > /dev/null 2>&1
+run_program "${work_dir}/top-level-error" "true"
+check "an exception at the top level has its line" "$(grep '^@error' "${work_dir}/top-level-error/received" | tr '\n' ' ')" \
+    "@error_raised:runtime	2	Empty	Empty @error_frame_added:2	main.sml "
+check "an exception at the top level names its line" "$(cat "${work_dir}/top-level-error/stderr")" "main.sml:2: Exception- Empty raised"
 
 build_with_pipe "${work_dir}/syntax-error"
 check "a compile error is sent with its columns" "$(grep '^@error' "${work_dir}/syntax-error/build_received" | cut -f 1-11)" \

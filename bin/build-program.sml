@@ -167,6 +167,10 @@ local
     else if String.isPrefix "Program()." name then String.extract (name, size "Program().", NONE)
     else name
 
+  fun frame state =
+    ( #startLine (PolyML.DebuggerInterface.debugLocation state)
+    , functionName (PolyML.DebuggerInterface.debugFunction state) )
+
   fun note failure =
     let
       open PolyML.DebuggerInterface
@@ -176,7 +180,6 @@ local
         case !raised of
           SOME (earlier, _, above, _) => PolyML.pointerEq (earlier, failure) andalso depth < above
         | NONE => false
-      fun frame state = (#startLine (debugLocation state), functionName (debugFunction state))
     in
       case (same, !raised, stack) of
         (true, SOME (_, line, _, frames), _) => raised := SOME (failure, line, depth, frames)
@@ -184,15 +187,23 @@ local
       | _ => ()
     end
 
+  (* The top level of main.sml is not a function, so an exception raised
+     there leaves no note. Its entry stays in the debugger's stack after the
+     exception has left it, with the line it had reached. *)
+  fun topLevel () =
+    case PolyML.DebuggerInterface.debugState (Thread.Thread.self ()) of
+      [] => (NONE, [])
+    | stack as top :: _ =>
+        (SOME (#startLine (PolyML.DebuggerInterface.debugLocation top)), map frame stack)
+
   fun report failure =
     let
       val (place, frames) =
         case (!raised, PolyML.Exception.exceptionLocation failure) of
-          (SOME (noted, line, _, frames), location) =>
-            if PolyML.pointerEq (noted, failure) then (SOME line, frames)
-            else (Option.mapPartial (fn {file, startLine, ...} => if file = "main.sml" then SOME startLine else NONE) location, [])
+          (SOME (noted, line, _, frames), _) =>
+            if PolyML.pointerEq (noted, failure) then (SOME line, frames) else topLevel ()
         | (NONE, SOME {file = "main.sml", startLine, ...}) => (SOME startLine, [])
-        | _ => (NONE, [])
+        | _ => topLevel ()
       val message = case failure of Fail text => text | _ => exnMessage failure
     in
       TextIO.flushOut TextIO.stdOut;

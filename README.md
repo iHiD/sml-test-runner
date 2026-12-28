@@ -49,6 +49,7 @@ An error on the `end` that closes the functor goes on the last line of `main.sml
 
 If an exception ends the program, `bin/run-program.sh` sends `@error_raised` of the kind `runtime`, with the exception's name as its type, then one `@error_frame_added` for each function of `main.sml` that was running when the exception was raised, innermost first.
 The top level of `main.sml` is the last frame, with no function name.
+An exception raised at the top level, such as `val first = hd []`, has the line the top level had reached, here and on stderr.
 `bin/events.sml` writes the events on the calls pipe, and flushes after each one, so they stay in order with the calls.
 
 ## Run the tests
