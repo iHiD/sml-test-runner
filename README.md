@@ -40,7 +40,14 @@ A library file can load another with `use`, and each file is loaded once.
 A caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named pipes, and the program's library uses them to talk to the caller.
 `./bin/run-program-tests.sh` tests both scripts with the programs in `program-tests`, and `./bin/run-tests.sh` runs it.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.executed_lines`, separated by tabs.
+
+`bin/lines.sml` sends `@line_started` for each line of `main.sml` as it runs, and `@variable_changed` for each value a line binds or changes.
+It uses Poly/ML's debugger, which calls a breakpoint function before each declaration and each expression of a sequence in `main.sml`, and can list each running function's values.
+A function's parameters are sent with its first line.
+A change to a `ref` or an array is sent with the line that made it, also when a function called from that line made it.
+After 10,000 lines it sends `@lines_stopped` and removes its hooks.
+`bin/events.sml` writes these events on the calls pipe, and flushes after each one, so they stay in order with the calls.
 
 ## Run the tests
 
