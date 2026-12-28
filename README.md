@@ -40,7 +40,17 @@ A library file can load another with `use`, and each file is loaded once.
 A caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named pipes, and the program's library uses them to talk to the caller.
 `./bin/run-program-tests.sh` tests both scripts with the programs in `program-tests`, and `./bin/run-tests.sh` runs it.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's feature: `@launched`, then `programs.stdout`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.structured_errors`, separated by tabs.
+
+If the build finds errors in `main.sml`, it prints them to stderr as before, and sends each one as `@error_raised` on the calls pipe, with its line and columns.
+If Poly/ML could not parse the file, the error is of the kind `syntax`, and only the first one is sent, because the ones after it often follow from it.
+Any other error, such as a type error, is of the kind `compile`.
+An error on the `end` that closes the functor goes on the last line of `main.sml`, with no columns.
+
+If an exception ends the program, `bin/run-program.sh` sends `@error_raised` of the kind `runtime`, with the exception's name as its type, then one `@error_frame_added` for each function of `main.sml` that was running when the exception was raised, innermost first.
+The top level of `main.sml` is the last frame, with no function name.
+An exception raised at the top level, such as `val first = hd []`, has the line the top level had reached, here and on stderr.
+`bin/events.sml` writes the events on the calls pipe, and flushes after each one, so they stay in order with the calls.
 
 ## Run the tests
 

@@ -27,7 +27,7 @@ run_program() {
     export INTEROP_CALLS="$1/calls" INTEROP_REPLIES="$1/replies"
     mkfifo "${INTEROP_CALLS}" "${INTEROP_REPLIES}"
     "${bin_dir}/run-program.sh" "$1" > "$1/stdout" 2> "$1/stderr" &
-    exec 3< "${INTEROP_CALLS}" 4> "${INTEROP_REPLIES}"
+    exec 3< "${INTEROP_CALLS}" 4<> "${INTEROP_REPLIES}"
     while IFS=$'\t' read -r name line <&3; do
         echo "${name}:${line}" >> "$1/received"
         case "${name}" in @*) continue ;; esac
@@ -43,7 +43,21 @@ run_program() {
     unset INTEROP_CALLS INTEROP_REPLIES
 }
 
-cp -r "${fixtures}/maze" "${fixtures}/syntax-error" "${work_dir}"
+# Builds the program in $1 with a calls pipe, and records what the build sends in $1/build_received.
+# This script holds the pipe open for reading and writing, so the build never waits for a reader.
+build_with_pipe() {
+    mkfifo "$1/build_calls"
+    exec 5<> "$1/build_calls"
+    INTEROP_CALLS="$1/build_calls" "${bin_dir}/build-program.sh" "$1" > /dev/null 2> "$1/build_errors"
+    echo $? > "$1/build_exit_code"
+    echo "end" >&5
+    while IFS=$'\t' read -r name line <&5 && [ "${name}" != "end" ]; do
+        echo "${name}:${line}" >> "$1/build_received"
+    done
+    exec 5>&-
+}
+
+cp -r "${fixtures}/maze" "${fixtures}/syntax-error" "${fixtures}/parse-error" "${fixtures}/top-level-error" "${work_dir}"
 
 "${bin_dir}/run-program.sh" "${work_dir}/maze" > /dev/null 2>&1
 check "a program that hasn't been built doesn't run" "$?" "1"
@@ -53,7 +67,10 @@ check "the build passes" "$?" "0"
 check "the build prints nothing" "$(cat "${work_dir}/build_output")" ""
 
 run_program "${work_dir}/maze" "true"
-check "each call carries its line" "$(tr '\n' ' ' < "${work_dir}/maze/received")" "@launched:programs.stdout program_started:0 move:5 move:5 can_move:14 move:14 "
+check "the runner names its features" "$(grep '^@launched' "${work_dir}/maze/received")" "@launched:programs.stdout	programs.structured_errors"
+check "each call carries its line" "$(grep -v '^@' "${work_dir}/maze/received" | tr '\n' ' ')" "program_started:0 move:5 move:5 can_move:14 move:14 "
+check "an exception is sent with its stack" "$(grep '^@error' "${work_dir}/maze/received" | tr '\n' ' ')" \
+    "@error_raised:runtime	9	Div	Div @error_frame_added:9	main.sml	share @error_frame_added:15	main.sml "
 check "the program's output is kept" "$(cat "${work_dir}/maze/stdout")" "Starting"
 check "an exception names its line" "$(cat "${work_dir}/maze/stderr")" "main.sml:9: Exception- Div raised"
 check "an exception gives exit code 1" "$(cat "${work_dir}/maze/exit_code")" "1"
@@ -61,5 +78,20 @@ check "an exception gives exit code 1" "$(cat "${work_dir}/maze/exit_code")" "1"
 "${bin_dir}/build-program.sh" "${work_dir}/syntax-error" > /dev/null 2> "${work_dir}/build_errors"
 check "a compile error fails the build" "$?" "1"
 check "a compile error names its line" "$(head -n 1 "${work_dir}/build_errors")" "main.sml:3: error: Value or constructor (prnt) has not been declared"
+
+"${bin_dir}/build-program.sh" "${work_dir}/top-level-error" > /dev/null 2>&1
+run_program "${work_dir}/top-level-error" "true"
+check "an exception at the top level has its line" "$(grep '^@error' "${work_dir}/top-level-error/received" | tr '\n' ' ')" \
+    "@error_raised:runtime	2	Empty	Empty @error_frame_added:2	main.sml "
+check "an exception at the top level names its line" "$(cat "${work_dir}/top-level-error/stderr")" "main.sml:2: Exception- Empty raised"
+
+build_with_pipe "${work_dir}/syntax-error"
+check "a compile error is sent with its columns" "$(grep '^@error' "${work_dir}/syntax-error/build_received" | cut -f 1-11)" \
+    "@error_raised:compile	3		Value or constructor (prnt) has not been declared	start_column	3	end_line	3	end_column	6	raw"
+
+build_with_pipe "${work_dir}/parse-error"
+check "a syntax error fails the build" "$(cat "${work_dir}/parse-error/build_exit_code")" "1"
+check "only the first syntax error is sent" "$(grep '^@error' "${work_dir}/parse-error/build_received" | cut -f 1-11)" \
+    "@error_raised:syntax	2		<identifier> expected but val was found	start_column	1	end_line	2	end_column	3	raw"
 
 exit ${exit_code}

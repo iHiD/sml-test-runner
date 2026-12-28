@@ -19,9 +19,13 @@ if [ -z "$1" ]; then
 fi
 
 if [ -n "${INTEROP_CALLS:-}" ]; then
-    printf '@launched\tprograms.stdout\n' > "${INTEROP_CALLS}"
+    printf '@launched\tprograms.stdout\tprograms.structured_errors\n' > "${INTEROP_CALLS}"
 fi
 
 cd "${1%/}" || exit 1
 
-exec poly -q --error-exit --use "$(dirname "$(realpath "$0")")/build-program.sml" > /dev/null
+bin_dir="$(dirname "$(realpath "$0")")"
+
+exec poly -q --error-exit \
+    --use "${bin_dir}/events.sml" \
+    --use "${bin_dir}/build-program.sml" > /dev/null
