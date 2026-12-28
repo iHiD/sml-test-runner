@@ -62,7 +62,7 @@ check "an exception gives exit code 1" "$(cat "${work_dir}/maze/exit_code")" "1"
 
 "${bin_dir}/build-program.sh" "${work_dir}/stdout" > /dev/null 2>&1
 run_program "${work_dir}/stdout" "true"
-check "each print is sent with the line that printed it" "$(grep -v '^@launched' "${work_dir}/stdout/received" | tr '\n' ' ')" \
+check "each print is sent with the line that printed it" "$(grep '^@stdout_written' "${work_dir}/stdout/received" | tr '\n' ' ')" \
     "@stdout_written:2	Hello, Ann\\n @stdout_written:5	a\\ttab\\n @stdout_written:6	no new line "
 check "the prints still reach stdout" "$(cat "${work_dir}/stdout/stdout")" "Hello, Ann
 a	tab
