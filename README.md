@@ -40,14 +40,28 @@ A library file can load another with `use`, and each file is loaded once.
 A caller sets `INTEROP_CALLS` and `INTEROP_REPLIES` to the paths of two named pipes, and the program's library uses them to talk to the caller.
 `./bin/run-program-tests.sh` tests both scripts with the programs in `program-tests`, and `./bin/run-tests.sh` runs it.
 
-`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout` and `programs.executed_lines`, separated by tabs.
+`bin/build-program.sh` and `bin/run-program.sh` each start by sending one line on the calls pipe, which names the runner's features: `@launched`, then `programs.stdout`, `programs.executed_lines`, `programs.structured_errors` and `programs.stdout_per_line`, separated by tabs.
+`bin/events.sml` writes the events below on the calls pipe, and flushes after each one, so they stay in order with the calls.
 
 `bin/lines.sml` sends `@line_started` for each line of `main.sml` as it runs, and `@variable_changed` for each value a line binds or changes.
 It uses Poly/ML's debugger, which calls a breakpoint function before each declaration and each expression of a sequence in `main.sml`, and can list each running function's values.
 A function's parameters are sent with its first line.
 A change to a `ref` or an array is sent with the line that made it, also when a function called from that line made it.
 After 10,000 lines it sends `@lines_stopped` and removes its hooks.
-`bin/events.sml` writes these events on the calls pipe, and flushes after each one, so they stay in order with the calls.
+
+If the build finds errors in `main.sml`, it prints them to stderr as before, and sends each one as `@error_raised` on the calls pipe, with its line and columns.
+If Poly/ML could not parse the file, the error is of the kind `syntax`, and only the first one is sent, because the ones after it often follow from it.
+Any other error, such as a type error, is of the kind `compile`.
+An error on the `end` that closes the functor goes on the last line of `main.sml`, with no columns.
+
+If an exception ends the program, `bin/run-program.sh` sends `@error_raised` of the kind `runtime`, with the exception's name as its type, then one `@error_frame_added` for each function of `main.sml` that was running when the exception was raised, innermost first.
+The top level of `main.sml` is the last frame, with no function name.
+An exception raised at the top level, such as `val first = hd []`, has the line the top level had reached, here and on stderr.
+
+`bin/stdout.sml` puts a writer behind `TextIO.stdOut`, which `print` and `TextIO.output` both reach.
+The writer sends each print as `@stdout_written`, with the line of `main.sml` that printed it, which it reads from Poly/ML's debugger as `Interop` does for a call.
+A print from a library file has the line of `main.sml` that called the library.
+The print still reaches stdout, and the caller removes the text that an event has already sent.
 
 ## Run the tests
 
