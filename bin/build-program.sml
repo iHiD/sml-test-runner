@@ -217,6 +217,7 @@ local
   fun run apply () =
     ( PolyML.DebuggerInterface.setOnExitException (SOME (fn _ => note))
     ; WorldsLines.start ()
+    ; WorldsStdout.start ()
     ; apply () handle failure => report failure )
 
   val source = TextIO.inputAll (TextIO.openIn "main.sml")
